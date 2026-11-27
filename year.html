@@ -15,7 +15,6 @@
     <style id="page-size"></style>
     <style>
       :root {
-        --hue: 255;
         --tile-alpha: 0.9;
       }
       * {
@@ -258,10 +257,6 @@
         font-size: calc(var(--u) * 0.36);
         line-height: 1;
       }
-      .d.we .n {
-        color: var(--accent);
-        font-weight: 600;
-      }
       .d .moon {
         position: absolute;
         bottom: calc(var(--u) * 0.05);
@@ -372,8 +367,6 @@
         <div class="row">
           <button class="small" data-quick="all">All</button>
           <button class="small" data-quick="none">None</button>
-          <button class="small" data-quick="h1">Jan–Jun</button>
-          <button class="small" data-quick="h2">Jul–Dec</button>
         </div>
         <div class="row">
           <label>
@@ -407,7 +400,6 @@
         </div>
         <div class="row">
           <label><input type="checkbox" id="moons" /> Moon phases</label>
-          <label><input type="checkbox" id="weekends" checked /> Highlight weekends</label>
         </div>
       </fieldset>
 
@@ -418,7 +410,6 @@
         </div>
         <div class="row">
           <button id="random-color">Change Colors</button>
-          <input type="range" id="hue" min="0" max="359" style="flex: 1" aria-label="Hue" />
         </div>
         <div class="row">
           <button class="small" id="upload-bg">Upload Background…</button>
@@ -470,6 +461,7 @@
       const $ = (id) => document.getElementById(id);
       const poster = $("poster");
       let uploadedBg = null;
+      let currentHue = 255;
 
       // ---------- moon phase (same estimate as the monthly version) ----------
       function moonPhase(y, m, d) {
@@ -485,7 +477,6 @@
         const a = parseInt($("alpha").value, 10) / 100;
         const bw = $("no-color").checked;
         $("random-color").disabled = bw;
-        $("hue").disabled = bw;
         poster.classList.toggle("bw", bw);
 
         $("theme").textContent = bw ? `:root{
@@ -524,7 +515,6 @@
 
         const now = new Date();
         $("year").value = now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
-        $("hue").value = 255;
         setPreset($("preset").value);
       }
 
@@ -658,7 +648,6 @@
 
         const grid = document.createElement("div");
         grid.className = "m-grid";
-        const weekends = $("weekends").checked;
         const moons = $("moons").checked;
         let html = "";
         for (let j = 0; j < 7; j++) html += `<div class="wd">${DAYS[(j + weekStart) % 7]}</div>`;
@@ -670,10 +659,8 @@
             html += `<div class="d empty"></div>`;
             continue;
           }
-          const dow = (i % 7 + weekStart) % 7;
-          const we = weekends && (dow === 0 || dow === 6) ? " we" : "";
           const moon = moons ? `<span class="moon">${moonPhase(year, m, d)}</span>` : "";
-          html += `<div class="d${we}"><span class="n">${d}</span>${moon}</div>`;
+          html += `<div class="d"><span class="n">${d}</span>${moon}</div>`;
         }
         grid.innerHTML = html;
         el.appendChild(grid);
@@ -757,7 +744,7 @@
       buildControls();
       applyTheme(255);
 
-      const rerenderIds = ["w", "h", "margin", "gap", "year", "cols", "fill", "weekstart", "show-title", "title", "moons", "weekends"];
+      const rerenderIds = ["w", "h", "margin", "gap", "year", "cols", "fill", "weekstart", "show-title", "title", "moons"];
       rerenderIds.forEach((id) => $(id).addEventListener("input", render));
       $("months-pick").addEventListener("change", render);
 
@@ -790,7 +777,7 @@
         b.addEventListener("click", () => {
           const q = b.dataset.quick;
           const all = [...Array(12).keys()];
-          setMonths(q === "all" ? all : q === "none" ? [] : q === "h1" ? all.slice(0, 6) : all.slice(6));
+          setMonths(q === "all" ? all : []);
           render();
         }),
       );
@@ -803,12 +790,11 @@
         render();
       });
 
-      $("no-color").addEventListener("change", () => applyTheme(+$("hue").value));
-      $("hue").addEventListener("input", (e) => applyTheme(+e.target.value));
-      $("alpha").addEventListener("input", () => applyTheme(+$("hue").value));
+      $("no-color").addEventListener("change", () => applyTheme(currentHue));
+      $("alpha").addEventListener("input", () => applyTheme(currentHue));
       $("random-color").addEventListener("click", () => {
         const h = Math.floor(Math.random() * 360);
-        $("hue").value = h;
+        currentHue = h;
         applyTheme(h);
       });
 
