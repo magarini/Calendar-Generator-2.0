@@ -1,0 +1,832 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Year Calendar Generator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Funnel+Display:wght@300..800&display=swap"
+      rel="stylesheet"
+    />
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+    <style id="theme"></style>
+    <style id="page-size"></style>
+    <style>
+      :root {
+        --hue: 255;
+        --tile-alpha: 0.9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        font-family: "Funnel Display", sans-serif;
+        display: flex;
+        background: var(--bg);
+        color: var(--text);
+      }
+
+      /* ---------- control panel ---------- */
+      .panel {
+        width: 360px;
+        min-width: 360px;
+        height: 100vh;
+        overflow-y: auto;
+        padding: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        border-right: 1px solid var(--th);
+      }
+      .panel h1 {
+        margin: 0;
+        font-size: 1.7rem;
+      }
+      .panel p {
+        margin: 4px 0 0;
+        font-size: 0.9rem;
+      }
+      fieldset {
+        border: none;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      legend {
+        font-weight: 600;
+        margin-bottom: 6px;
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+      }
+      .row {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .row label {
+        font-size: 0.85rem;
+      }
+      input,
+      select,
+      button {
+        font-family: inherit;
+        font-size: 0.9rem;
+        color: var(--text);
+      }
+      input[type="number"],
+      input[type="text"],
+      select {
+        border: 1px solid var(--th);
+        background: #fff;
+        padding: 6px 8px;
+        min-height: 34px;
+      }
+      input[type="number"] {
+        width: 80px;
+      }
+      button {
+        min-height: 36px;
+        padding: 0 14px;
+        border: none;
+        cursor: pointer;
+        background: var(--th);
+      }
+      button.primary {
+        background: var(--btn);
+        color: var(--bg);
+        min-height: 48px;
+        font-size: 1rem;
+      }
+      button.small {
+        min-height: 28px;
+        padding: 0 8px;
+        font-size: 0.8rem;
+      }
+      button.active {
+        background: var(--btn);
+        color: var(--bg);
+      }
+      .months-pick {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 4px;
+      }
+      .months-pick label {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        padding: 6px 0;
+        font-size: 0.85rem;
+        background: var(--td-solid);
+        cursor: pointer;
+        user-select: none;
+      }
+      .months-pick input {
+        display: none;
+      }
+      .months-pick label:has(input:checked) {
+        background: var(--btn);
+        color: var(--bg);
+      }
+      .hint {
+        font-size: 0.78rem;
+        opacity: 0.8;
+      }
+      .info-line {
+        font-size: 0.8rem;
+        background: var(--td-solid);
+        padding: 8px 10px;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: auto;
+      }
+      a {
+        color: var(--text);
+      }
+
+      /* ---------- preview stage ---------- */
+      .stage {
+        flex: 1;
+        height: 100vh;
+        padding: 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        overflow: hidden;
+      }
+      .scaler {
+        position: relative;
+        box-shadow: 0 6px 30px rgba(0, 0, 0, 0.18);
+      }
+
+      /* ---------- the poster (all sizes in mm) ---------- */
+      #poster {
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform-origin: top left;
+        background-color: var(--poster);
+        background-size: cover;
+        background-position: center;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        color: var(--text);
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      #poster.bw {
+        filter: grayscale(1);
+      }
+      .p-title {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 500;
+        line-height: 1;
+        letter-spacing: 0.04em;
+        color: var(--text);
+        flex: none;
+      }
+      .p-title span {
+        background: var(--th-a);
+        padding: 0.1em 0.5em;
+      }
+      .p-months {
+        flex: 1;
+        display: flex;
+        flex-wrap: wrap;
+        align-content: center;
+        justify-content: center;
+      }
+      .month {
+        display: flex;
+        flex-direction: column;
+      }
+      .m-name {
+        background: var(--th-a);
+        display: flex;
+        align-items: center;
+        padding: 0 calc(var(--u) * 0.35);
+        font-size: calc(var(--u) * 0.62);
+        height: calc(var(--u) * 1.3);
+        flex: none;
+        margin-bottom: calc(var(--u) * 0.12);
+      }
+      .m-grid {
+        flex: 1;
+        display: grid;
+        grid-template-columns: repeat(7, 1fr);
+        grid-template-rows: 0.8fr repeat(6, 1fr);
+      }
+      .wd {
+        background: var(--th-a);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: calc(var(--u) * 0.3);
+      }
+      .d {
+        position: relative;
+        background: var(--td);
+        border: calc(var(--u) * 0.03) solid var(--th);
+        margin: 0 -0.5px -0.5px 0;
+      }
+      .d.empty {
+        background: transparent;
+        border-color: transparent;
+      }
+      .d .n {
+        position: absolute;
+        top: calc(var(--u) * 0.08);
+        left: calc(var(--u) * 0.12);
+        font-size: calc(var(--u) * 0.36);
+        line-height: 1;
+      }
+      .d.we .n {
+        color: var(--accent);
+        font-weight: 600;
+      }
+      .d .moon {
+        position: absolute;
+        bottom: calc(var(--u) * 0.05);
+        right: calc(var(--u) * 0.08);
+        font-size: calc(var(--u) * 0.28);
+        line-height: 1;
+      }
+
+      @media screen and (max-width: 800px) {
+        body {
+          flex-direction: column;
+          height: auto;
+        }
+        .panel {
+          width: 100%;
+          min-width: 0;
+          height: auto;
+        }
+        .stage {
+          height: 80vh;
+          padding: 16px;
+        }
+      }
+
+      @media print {
+        html,
+        body {
+          height: auto;
+          background: none;
+        }
+        .panel {
+          display: none !important;
+        }
+        .stage {
+          padding: 0;
+          height: auto;
+          display: block;
+        }
+        .scaler {
+          box-shadow: none;
+          width: auto !important;
+          height: auto !important;
+        }
+        #poster {
+          position: static;
+          transform: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <aside class="panel">
+      <div>
+        <h1>Year Calendar</h1>
+        <p>
+          Pick a size, a year and the months you want. The layout is
+          generated to fill the area, ready to print.
+        </p>
+        <p class="hint"><a href="index.html">← monthly calendar</a></p>
+      </div>
+
+      <fieldset>
+        <legend>Size</legend>
+        <div class="row">
+          <select id="preset">
+            <option value="148x210">A5 · 148 × 210 mm</option>
+            <option value="210x297">A4 · 210 × 297 mm</option>
+            <option value="297x420" selected>A3 · 297 × 420 mm</option>
+            <option value="420x594">A2 · 420 × 594 mm</option>
+            <option value="594x841">A1 · 594 × 841 mm</option>
+            <option value="841x1189">A0 · 841 × 1189 mm</option>
+            <option value="215.9x279.4">Letter · 8.5 × 11 in</option>
+            <option value="279.4x431.8">Tabloid · 11 × 17 in</option>
+            <option value="457.2x609.6">Poster · 18 × 24 in</option>
+            <option value="609.6x914.4">Poster · 24 × 36 in</option>
+            <option value="300x400">30 × 40 cm</option>
+            <option value="500x700">50 × 70 cm</option>
+            <option value="700x1000">70 × 100 cm</option>
+            <option value="custom">Custom…</option>
+          </select>
+        </div>
+        <div class="row">
+          <label>W <input type="number" id="w" step="0.1" min="10" /></label>
+          <label>H <input type="number" id="h" step="0.1" min="10" /></label>
+          <select id="unit">
+            <option value="mm">mm</option>
+            <option value="cm">cm</option>
+            <option value="in">in</option>
+          </select>
+        </div>
+        <div class="row">
+          <button class="small" id="portrait">Portrait</button>
+          <button class="small" id="landscape">Landscape</button>
+        </div>
+        <div class="row">
+          <label>Margin <input type="number" id="margin" value="12" min="0" step="1" /></label>
+          <label>Gap <input type="number" id="gap" value="6" min="0" step="1" /></label>
+          <span class="hint">mm</span>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Year &amp; months</legend>
+        <div class="row">
+          <label>Year <input type="number" id="year" min="1900" max="2200" /></label>
+        </div>
+        <div class="months-pick" id="months-pick"></div>
+        <div class="row">
+          <button class="small" data-quick="all">All</button>
+          <button class="small" data-quick="none">None</button>
+          <button class="small" data-quick="h1">Jan–Jun</button>
+          <button class="small" data-quick="h2">Jul–Dec</button>
+        </div>
+        <div class="row">
+          <label>
+            <input type="number" id="count" value="6" min="1" max="12" style="width: 56px" />
+            months from
+          </label>
+          <select id="from"></select>
+          <button class="small" id="apply-count">Set</button>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Layout</legend>
+        <div class="row">
+          <label>Columns
+            <select id="cols"><option value="auto">Auto</option></select>
+          </label>
+          <label><input type="checkbox" id="fill" checked /> Stretch to fill</label>
+        </div>
+        <div class="row">
+          <label>Week starts
+            <select id="weekstart">
+              <option value="1">Monday</option>
+              <option value="0">Sunday</option>
+            </select>
+          </label>
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="show-title" checked /> Title</label>
+          <input type="text" id="title" placeholder="defaults to the year" style="flex: 1" />
+        </div>
+        <div class="row">
+          <label><input type="checkbox" id="moons" /> Moon phases</label>
+          <label><input type="checkbox" id="weekends" checked /> Highlight weekends</label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Look</legend>
+        <div class="row">
+          <label><input type="checkbox" id="no-color" /> Black & white</label>
+        </div>
+        <div class="row">
+          <button id="random-color">Change Colors</button>
+          <input type="range" id="hue" min="0" max="359" style="flex: 1" aria-label="Hue" />
+        </div>
+        <div class="row">
+          <button class="small" id="upload-bg">Upload Background…</button>
+          <input type="file" id="bg-file" accept="image/*" hidden />
+        </div>
+        <div class="row">
+          <label style="flex: 1; display: flex; gap: 8px; align-items: center">
+            Tile opacity
+            <input type="range" id="alpha" min="0" max="100" value="90" style="flex: 1" />
+          </label>
+        </div>
+      </fieldset>
+
+      <div class="info-line" id="info"></div>
+
+      <div class="actions">
+        <button class="primary" id="print">Print at this size</button>
+        <button id="pdf">Download PDF</button>
+        <p class="hint">
+          In the print dialog keep paper size on its default, margins
+          <b>None</b>, scale <b>100%</b> and turn on <b>Background graphics</b>.
+          Choose “Save as PDF” there for a vector PDF.
+        </p>
+        <p class="hint"><a href="https://www.magarini.info/" target="_blank">magarini.info</a></p>
+      </div>
+    </aside>
+
+    <main class="stage" id="stage">
+      <div class="scaler" id="scaler">
+        <div id="poster">
+          <div class="p-title" id="p-title"><span></span></div>
+          <div class="p-months" id="p-months"></div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const MONTHS = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December",
+      ];
+      const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+      const UNIT_MM = { mm: 1, cm: 10, in: 25.4 };
+      const MOONS = ["🌑", "🌒", "🌓", "🌔", "🌕", "🌖", "🌗", "🌘"];
+      // A month block with square day cells is 7 units wide and ~8.4 units tall
+      const MONTH_W_U = 7;
+      const MONTH_H_U = 1.3 + 0.12 + 0.8 + 6;
+
+      const $ = (id) => document.getElementById(id);
+      const poster = $("poster");
+      let uploadedBg = null;
+
+      // ---------- moon phase (same estimate as the monthly version) ----------
+      function moonPhase(y, m, d) {
+        const lp = 2551443;
+        const now = new Date(y, m, d, 20, 35, 0);
+        const ref = new Date(1970, 0, 7, 20, 35, 0);
+        const phase = (((now - ref) / 1000) % lp + lp) % lp;
+        return MOONS[Math.floor((phase / lp) * 8) % 8];
+      }
+
+      // ---------- colours ----------
+      function applyTheme(h) {
+        const a = parseInt($("alpha").value, 10) / 100;
+        const bw = $("no-color").checked;
+        $("random-color").disabled = bw;
+        $("hue").disabled = bw;
+        poster.classList.toggle("bw", bw);
+
+        $("theme").textContent = bw ? `:root{
+          --bg:#f7f7f7;
+          --text:#222222;
+          --btn:#222222;
+          --accent:#222222;
+          --th:#b9b9b9;
+          --th-a:${a === 0 ? "transparent" : `rgba(185,185,185,${Math.min(1, a + 0.05)})`};
+          --td:${a === 0 ? "transparent" : `rgba(255,255,255,${a})`};
+          --td-solid:#ececec;
+          --poster:#ffffff;
+        }` : `:root{
+          --bg:hsl(${h},40%,95%);
+          --text:hsl(${h},60%,20%);
+          --btn:hsl(${h},60%,40%);
+          --accent:hsl(${h},60%,42%);
+          --th:hsl(${h},50%,80%);
+          --th-a:hsla(${h},50%,80%,${Math.min(1, a + 0.05)});
+          --td:hsla(${h},50%,95%,${a});
+          --td-solid:hsl(${h},50%,92%);
+          --poster:hsl(${h},30%,90%);
+        }`;
+      }
+
+      // ---------- UI setup ----------
+      function buildControls() {
+        const pick = $("months-pick");
+        MONTHS.forEach((m, i) => {
+          const lab = document.createElement("label");
+          lab.innerHTML = `<input type="checkbox" value="${i}" checked>${m.slice(0, 3)}`;
+          pick.appendChild(lab);
+          $("from").add(new Option(m, i));
+        });
+        for (let c = 1; c <= 12; c++) $("cols").add(new Option(c, c));
+
+        const now = new Date();
+        $("year").value = now.getMonth() >= 9 ? now.getFullYear() + 1 : now.getFullYear();
+        $("hue").value = 255;
+        setPreset($("preset").value);
+      }
+
+      function selectedMonths() {
+        return [...document.querySelectorAll("#months-pick input:checked")].map((i) => +i.value);
+      }
+      function setMonths(list) {
+        document.querySelectorAll("#months-pick input").forEach((i) => {
+          i.checked = list.includes(+i.value);
+        });
+      }
+
+      function setPreset(v) {
+        if (v === "custom") return;
+        const [w, h] = v.split("x").map(Number);
+        const f = UNIT_MM[$("unit").value];
+        $("w").value = +(w / f).toFixed(2);
+        $("h").value = +(h / f).toFixed(2);
+      }
+
+      function dimsMM() {
+        const f = UNIT_MM[$("unit").value];
+        const w = Math.max(10, parseFloat($("w").value) * f || 0);
+        const h = Math.max(10, parseFloat($("h").value) * f || 0);
+        return { W: w, H: h };
+      }
+
+      // ---------- layout ----------
+      // Choose the column count that gives the largest month blocks.
+      function bestLayout(n, availW, availH, gap, forcedCols) {
+        const aspect = MONTH_W_U / MONTH_H_U;
+        let best = null;
+        const tryCols = forcedCols ? [Math.min(forcedCols, n)] : Array.from({ length: n }, (_, i) => i + 1);
+        for (const c of tryCols) {
+          const r = Math.ceil(n / c);
+          const bw = (availW - (c - 1) * gap) / c;
+          const bh = (availH - (r - 1) * gap) / r;
+          if (bw <= 0 || bh <= 0) continue;
+          const size = Math.min(bw, bh * aspect); // width of an ideal-aspect block
+          const waste = c * r - n;
+          if (!best || size > best.size + 0.01 || (Math.abs(size - best.size) <= 0.01 && waste < best.waste)) {
+            best = { c, r, bw, bh, size, waste };
+          }
+        }
+        return best;
+      }
+
+      function render() {
+        const { W, H } = dimsMM();
+        const margin = Math.max(0, parseFloat($("margin").value) || 0);
+        const gap = Math.max(0, parseFloat($("gap").value) || 0);
+        const year = parseInt($("year").value, 10) || new Date().getFullYear();
+        const months = selectedMonths();
+        const weekStart = parseInt($("weekstart").value, 10);
+        const showTitle = $("show-title").checked;
+        const fill = $("fill").checked;
+        const forcedCols = $("cols").value === "auto" ? null : parseInt($("cols").value, 10);
+
+        poster.style.width = W + "mm";
+        poster.style.height = H + "mm";
+        poster.style.padding = margin + "mm";
+        poster.style.backgroundImage = currentBg() ? `url("${currentBg()}")` : "";
+
+        // title
+        const titleEl = $("p-title");
+        const titleH = showTitle ? Math.min(W, H) * 0.09 : 0;
+        titleEl.style.display = showTitle ? "flex" : "none";
+        titleEl.style.height = titleH + "mm";
+        titleEl.style.marginBottom = (showTitle ? gap : 0) + "mm";
+        titleEl.style.fontSize = titleH * 0.75 + "mm";
+        titleEl.firstElementChild.textContent = $("title").value.trim() || year;
+
+        const availW = W - 2 * margin;
+        const availH = H - 2 * margin - titleH - (showTitle ? gap : 0);
+        const box = $("p-months");
+        box.innerHTML = "";
+        box.style.gap = gap + "mm";
+
+        if (!months.length) {
+          $("info").textContent = "Select at least one month.";
+          fitPreview();
+          return;
+        }
+
+        const L = bestLayout(months.length, availW, availH, gap, forcedCols);
+        if (!L) {
+          $("info").textContent = "Margins/gaps are too large for this size.";
+          fitPreview();
+          return;
+        }
+        let mw, mh;
+        if (fill) {
+          mw = L.bw;
+          mh = L.bh;
+        } else {
+          mw = L.size;
+          mh = L.size / (MONTH_W_U / MONTH_H_U);
+        }
+        const u = Math.min(mw / MONTH_W_U, mh / MONTH_H_U);
+        // keep the rows tight when blocks are not stretched
+        box.style.width = L.c * mw + (L.c - 1) * gap + "mm";
+        box.style.alignSelf = "center";
+        box.style.flex = fill ? "1" : "0 0 auto";
+        box.style.margin = fill ? "0" : "auto 0";
+
+        const frag = document.createDocumentFragment();
+        months.forEach((m) => frag.appendChild(monthBlock(year, m, weekStart, mw, mh, u)));
+        box.appendChild(frag);
+
+        $("info").textContent =
+          `${months.length} month${months.length > 1 ? "s" : ""} · ${L.c} × ${L.r} grid · ` +
+          `each ${mw.toFixed(0)} × ${mh.toFixed(0)} mm · page ${W.toFixed(0)} × ${H.toFixed(0)} mm`;
+
+        $("page-size").textContent =
+          `@page{size:${W}mm ${H}mm;margin:0}` +
+          `@media print{#poster{width:${W}mm!important;height:${H - 0.5}mm!important}}`;
+        fitPreview();
+      }
+
+      function monthBlock(year, m, weekStart, mw, mh, u) {
+        const el = document.createElement("div");
+        el.className = "month";
+        el.style.width = mw + "mm";
+        el.style.height = mh + "mm";
+        el.style.setProperty("--u", u + "mm");
+
+        const name = document.createElement("div");
+        name.className = "m-name";
+        name.textContent = MONTHS[m];
+        el.appendChild(name);
+
+        const grid = document.createElement("div");
+        grid.className = "m-grid";
+        const weekends = $("weekends").checked;
+        const moons = $("moons").checked;
+        let html = "";
+        for (let j = 0; j < 7; j++) html += `<div class="wd">${DAYS[(j + weekStart) % 7]}</div>`;
+        const offset = (new Date(year, m, 1).getDay() - weekStart + 7) % 7;
+        const dim = new Date(year, m + 1, 0).getDate();
+        for (let i = 0; i < 42; i++) {
+          const d = i - offset + 1;
+          if (d < 1 || d > dim) {
+            html += `<div class="d empty"></div>`;
+            continue;
+          }
+          const dow = (i % 7 + weekStart) % 7;
+          const we = weekends && (dow === 0 || dow === 6) ? " we" : "";
+          const moon = moons ? `<span class="moon">${moonPhase(year, m, d)}</span>` : "";
+          html += `<div class="d${we}"><span class="n">${d}</span>${moon}</div>`;
+        }
+        grid.innerHTML = html;
+        el.appendChild(grid);
+        return el;
+      }
+
+      function currentBg() {
+        return uploadedBg;
+      }
+
+      // Scale the true-size poster down so it fits the preview area.
+      function fitPreview() {
+        const stage = $("stage");
+        const cs = getComputedStyle(stage);
+        const aw = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        const ah = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+        const { W, H } = dimsMM();
+        const pxW = (W * 96) / 25.4;
+        const pxH = (H * 96) / 25.4;
+        const s = Math.min(aw / pxW, ah / pxH);
+        poster.style.transform = `scale(${s})`;
+        $("scaler").style.width = pxW * s + "px";
+        $("scaler").style.height = pxH * s + "px";
+      }
+
+      // ---------- export ----------
+      function doPrint() {
+        render();
+        window.print();
+      }
+
+      async function doPdf() {
+        const btn = $("pdf");
+        const label = btn.textContent;
+        btn.textContent = "Rendering…";
+        btn.disabled = true;
+        try {
+          render();
+          const { W, H } = dimsMM();
+          const pxW = (W * 96) / 25.4;
+          const pxH = (H * 96) / 25.4;
+          // aim for ~200 dpi, but cap the bitmap so big posters don't crash the browser
+          const maxSide = 10000;
+          const scale = Math.min(200 / 96, maxSide / Math.max(pxW, pxH));
+          const canvas = await html2canvas(poster, {
+            scale,
+            useCORS: true,
+            backgroundColor: null,
+            width: pxW,
+            height: pxH,
+            windowWidth: Math.max(pxW, window.innerWidth),
+            windowHeight: Math.max(pxH, window.innerHeight),
+            onclone: (doc) => {
+              const p = doc.getElementById("poster");
+              p.style.transform = "none";
+              p.style.position = "fixed";
+              p.style.top = "0";
+              p.style.left = "0";
+            },
+          });
+          const img = canvas.toDataURL("image/jpeg", 0.92);
+          const pdf = new window.jspdf.jsPDF({
+            orientation: W > H ? "landscape" : "portrait",
+            unit: "mm",
+            format: [W, H],
+          });
+          pdf.addImage(img, "JPEG", 0, 0, W, H);
+          pdf.save(`calendar-${$("year").value}-${Math.round(W)}x${Math.round(H)}mm.pdf`);
+        } catch (err) {
+          console.error(err);
+          alert(
+            "PDF export failed. If you opened this file directly from disk, the background photos block the export — use “Print at this size” → Save as PDF instead, or open the page from a web server.",
+          );
+        } finally {
+          btn.textContent = label;
+          btn.disabled = false;
+        }
+      }
+
+      // ---------- events ----------
+      buildControls();
+      applyTheme(255);
+
+      const rerenderIds = ["w", "h", "margin", "gap", "year", "cols", "fill", "weekstart", "show-title", "title", "moons", "weekends"];
+      rerenderIds.forEach((id) => $(id).addEventListener("input", render));
+      $("months-pick").addEventListener("change", render);
+
+      $("preset").addEventListener("change", (e) => {
+        setPreset(e.target.value);
+        render();
+      });
+      ["w", "h"].forEach((id) => $(id).addEventListener("input", () => ($("preset").value = "custom")));
+      $("unit").addEventListener("change", (e) => {
+        // convert the current numbers into the new unit
+        const prev = e.target.dataset.prev || "mm";
+        const f = UNIT_MM[prev] / UNIT_MM[e.target.value];
+        $("w").value = +(parseFloat($("w").value) * f).toFixed(2);
+        $("h").value = +(parseFloat($("h").value) * f).toFixed(2);
+        e.target.dataset.prev = e.target.value;
+        render();
+      });
+      function orient(landscape) {
+        const w = parseFloat($("w").value), h = parseFloat($("h").value);
+        if ((landscape && w < h) || (!landscape && w > h)) {
+          $("w").value = h;
+          $("h").value = w;
+        }
+        render();
+      }
+      $("portrait").addEventListener("click", () => orient(false));
+      $("landscape").addEventListener("click", () => orient(true));
+
+      document.querySelectorAll("[data-quick]").forEach((b) =>
+        b.addEventListener("click", () => {
+          const q = b.dataset.quick;
+          const all = [...Array(12).keys()];
+          setMonths(q === "all" ? all : q === "none" ? [] : q === "h1" ? all.slice(0, 6) : all.slice(6));
+          render();
+        }),
+      );
+      $("apply-count").addEventListener("click", () => {
+        const n = Math.min(12, Math.max(1, parseInt($("count").value, 10) || 1));
+        const from = parseInt($("from").value, 10);
+        const list = [];
+        for (let i = from; i < Math.min(12, from + n); i++) list.push(i);
+        setMonths(list);
+        render();
+      });
+
+      $("no-color").addEventListener("change", () => applyTheme(+$("hue").value));
+      $("hue").addEventListener("input", (e) => applyTheme(+e.target.value));
+      $("alpha").addEventListener("input", () => applyTheme(+$("hue").value));
+      $("random-color").addEventListener("click", () => {
+        const h = Math.floor(Math.random() * 360);
+        $("hue").value = h;
+        applyTheme(h);
+      });
+
+      $("upload-bg").addEventListener("click", () => $("bg-file").click());
+      $("bg-file").addEventListener("change", (e) => {
+        const f = e.target.files && e.target.files[0];
+        if (!f || !f.type.startsWith("image/")) return;
+        if (uploadedBg) URL.revokeObjectURL(uploadedBg);
+        uploadedBg = URL.createObjectURL(f);
+        render();
+      });
+
+      $("print").addEventListener("click", doPrint);
+      $("pdf").addEventListener("click", doPdf);
+      window.addEventListener("resize", fitPreview);
+      window.addEventListener("beforeprint", render);
+      document.fonts && document.fonts.ready.then(render);
+      render();
+    </script>
+  </body>
+</html>
